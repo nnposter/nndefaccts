@@ -2602,6 +2602,40 @@ table.insert(fingerprints, {
 })
 
 table.insert(fingerprints, {
+  name = "Cisco RV34x",
+  category = "routers",
+  paths = {
+    {path = "/login.html"}
+  },
+  target_check = function (host, port, path, response)
+    return response.status == 200
+           and response.body
+           and response.body:find("/jsonrpc", 1, true)
+           and response.body:lower():find("<title>cisco rv%d%d%d%a? ")
+  end,
+  login_combos = {
+    {username = "cisco", password = "cisco"}
+  },
+  login_check = function (host, port, path, user, pass)
+    local header = {["Referer"]=url.build(url_build_defaults(host, port, {path=path})),
+                    ["Content-Type"]="application/json",
+                    ["Accept"]="application/json, text/plain, */*"}
+    local jin = {jsonrpc="2.0",
+                 method="login",
+                 params={user=user,
+                         pass=base64.enc(pass),
+                         lang="English"}}
+    json.make_object(jin)
+    local resp = http_post_simple(host, port,
+                                 url.absolute(path, "jsonrpc"),
+                                 {header=header}, json.generate(jin))
+    if not (resp.status == 200 and resp.body) then return false end
+    local jstatus, jout = json.parse(resp.body)
+    return jstatus and jout.result and jout.result.code == 0
+  end
+})
+
+table.insert(fingerprints, {
   name = "Cisco Small Business 200",
   category = "routers",
   paths = {
